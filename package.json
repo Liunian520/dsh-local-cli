@@ -1,0 +1,27 @@
+{
+  "name": "dsh-local-cli",
+  "version": "1.0.2",
+  "description": "DSH 原生会话中的 Codex 与 Antigravity 本机 CLI 适配器",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Liunian520/dsh-local-cli.git" },
+  "homepage": "https://github.com/Liunian520/dsh-local-cli#readme",
+  "bugs": { "url": "https://github.com/Liunian520/dsh-local-cli/issues" },
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": { ".": "./index.mjs", "./package.json": "./package.json", "./cordis.patch.yml": "./cordis.patch.yml" },
+  "files": [
+    "index.mjs", "cordis.patch.yml", "README.md", "LICENSE", "CONTRIBUTING.md", "docs/guide.md", "docs/testing.md",
+    "lib/codex.mjs", "lib/commands.mjs", "lib/models.mjs", "lib/runner.mjs", "lib/stream.mjs",
+    "scripts/profile.mjs", "scripts/doctor.mjs",
+    "test/contract.test.mjs", "test/dsh.test.mjs", "test/fixture-cli.mjs", "test/native-smoke.mjs"
+  ],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:native": "node --test test/native-smoke.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "install:dsh": "node scripts/profile.mjs install",
+    "uninstall:dsh": "node scripts/profile.mjs uninstall"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

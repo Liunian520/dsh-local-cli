@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-local-cli
+      name: 'dsh-local-cli'
