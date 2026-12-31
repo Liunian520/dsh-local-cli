@@ -6,7 +6,9 @@ import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises'
 
 const source = fileURLToPath(new URL('../', import.meta.url))
 const files = ['index.mjs', 'lib/commands.mjs', 'lib/codex.mjs', 'lib/models.mjs', 'lib/runner.mjs', 'lib/stream.mjs', 'package.json']
-const marker = /^# >>> dsh-local-cli\r?\n- insert:\r?\n    - id: dsh-local-cli\r?\n      name: '\.\/dsh-local-cli\/[0-9a-f]{16}\/index\.mjs'\r?\n# <<< dsh-local-cli(?:\r?\n|$)/m
+const marker = /^# >>> dsh-local-cli\r?\n(?:# original-empty: ([ \t]*\[[ \t]*\][ \t]*(?:#[^\r\n]*)?)\r?\n)?- insert:\r?\n    - id: dsh-local-cli\r?\n      name: '\.\/dsh-local-cli\/[0-9a-f]{16}\/index\.mjs'\r?\n# <<< dsh-local-cli(\r?\n|$)/m
+const emptyList = /^[ \t]*\[[ \t]*\][ \t]*(?:#[^\r\n]*)?$/m
+const commentsOnly = text => text.split(/\r?\n/).every(line => /^[ \t]*(?:#.*)?$/.test(line))
 
 async function installFiles(profile) {
   const entries = await Promise.all(files.map(async path => [path, await readFile(join(source, path))]))
@@ -34,24 +36,37 @@ export async function updateProfile(action, profile) {
   if (!Array.isArray(manifest.dsh?.profile?.bundles)) throw new Error('找不到 DSH 桌面配置。')
   const old = await readFile(patch, 'utf8')
   const eol = old.includes('\r\n') ? '\r\n' : '\n'
-  const pristine = old.replace(marker, '')
+  const bom = old.startsWith('\uFEFF') ? '\uFEFF' : ''
+  const body = old.slice(bom.length)
+  const installed = marker.exec(body)
+  const pristine = body.replace(marker, '')
   if (pristine.includes('dsh-local-cli') || manifest.dsh.profile.bundles.includes('dsh-local-cli')) {
     throw new Error('检测到手工配置或已安装的同名插件，未覆盖。')
   }
-  let result = pristine
+  // A fresh desktop profile is a commented YAML document ending with [].
+  // Keep that exact line inside the managed comment, not as a second YAML root.
+  let next = installed?.[1] && commentsOnly(pristine)
+    ? body.replace(marker, () => installed[1] + installed[2])
+    : pristine
   if (action === 'install') {
-    const build = await installFiles(profile)
-    const block = ['# >>> dsh-local-cli', '- insert:', '    - id: dsh-local-cli',
-      "      name: './dsh-local-cli/" + build + "/index.mjs'", '# <<< dsh-local-cli', ''].join(eol)
-    if (marker.test(old)) result = old.replace(marker, block)
-    else {
-      if (/^\s*\[\s*\]\s*$/m.test(pristine)) throw new Error('桌面配置使用空数组格式，请使用本地插件包安装。')
-      result = pristine + (pristine && !pristine.endsWith('\n') ? eol : '') + block
+    const empty = !installed && commentsOnly(body.replace(emptyList, '')) && emptyList.exec(body)
+    const firstEntry = body.split(/\r?\n/).find(line => !commentsOnly(line))
+    if (!installed && !empty && firstEntry?.trimStart().startsWith('[')) {
+      throw new Error('无法安全合并已有的行内数组，请先将桌面配置转换为 YAML 块列表。')
     }
+    const build = await installFiles(profile)
+    const original = installed?.[1] ?? empty?.[0]
+    const block = ['# >>> dsh-local-cli', ...(original ? ['# original-empty: ' + original] : []),
+      '- insert:', '    - id: dsh-local-cli',
+      "      name: './dsh-local-cli/" + build + "/index.mjs'", '# <<< dsh-local-cli'].join(eol)
+    if (installed) next = body.replace(marker, () => block + installed[2])
+    else if (empty) next = body.replace(emptyList, () => block)
+    else next = body + (body && !body.endsWith('\n') ? eol : '') + block + eol
   }
+  const result = bom + next
   if (result === old) return
   const tmp = patch + '.' + randomUUID() + '.tmp'
-  const backup = patch + '.bak-local-cli-' + Date.now()
+  const backup = patch + '.bak-local-cli-' + Date.now() + '-' + randomUUID()
   await writeFile(tmp, result, { flag: 'wx', mode: 0o600 })
   try {
     if (old !== await readFile(patch, 'utf8')) throw new Error('配置已同时变更，请重试。')

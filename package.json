@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-cli",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "DSH 原生会话中的 Codex 与 Antigravity 本机 CLI 适配器",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Liunian520/dsh-local-cli.git" },

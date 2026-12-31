@@ -190,3 +190,58 @@ test('桌面安装只添加独立注册项，可重复安装、备份并恢复�
     assert.equal(await readFile(join(profile, 'package.json'), 'utf8'), manifest)
   } finally { await rm(profile, { recursive: true, force: true }) }
 })
+
+test('首次安装替换顶层空数组，重装不重复，卸载逐字节恢复注释、换行和 BOM', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'DSH clean-'))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const patch = join(profile, 'cordis.patch.yml')
+  await writeFile(join(profile, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: [] } } }))
+  for (const original of ['# Desktop profile\n# Keep this comment\n[]\n', '[]', '\uFEFF[]\r\n',
+    '# Header\r\n\r\n[ ]  # Initial list\r\n# Footer\r\n']) {
+    await writeFile(patch, original)
+    const backup = await updateProfile('install', profile)
+    assert.equal(await readFile(backup, 'utf8'), original)
+    const installed = await readFile(patch, 'utf8')
+    assert.equal(installed.match(/- id: dsh-local-cli/g)?.length, 1)
+    assert.doesNotMatch(installed, /^\s*\[ *\]/m)
+    assert.equal(await updateProfile('install', profile), undefined)
+    await updateProfile('uninstall', profile)
+    assert.equal(await readFile(patch, 'utf8'), original)
+  }
+})
+
+test('安装后新增插件时，卸载保留新条目，不还原冲突的空数组', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'DSH changed-'))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const patch = join(profile, 'cordis.patch.yml')
+  await writeFile(join(profile, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: [] } } }))
+  await writeFile(patch, '# Profile\n[]\n')
+  await updateProfile('install', profile)
+  const installed = await readFile(patch, 'utf8')
+  const added = '- id: another\n  config:\n    entries: []\n'
+  await writeFile(patch, installed + added)
+  assert.equal(await updateProfile('install', profile), undefined)
+  await updateProfile('uninstall', profile)
+  assert.equal(await readFile(patch, 'utf8'), '# Profile\n' + added)
+})
+
+test('更新旧版注册块，保留其他插件的嵌套列表，拒绝改写非空行内根列表', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'DSH upgrade-'))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  const patch = join(profile, 'cordis.patch.yml')
+  await writeFile(join(profile, 'package.json'), JSON.stringify({ dsh: { profile: { bundles: [] } } }))
+  const other = '# Plugins\n- id: existing\n  config:\n    entries:\n      []\n'
+  const legacy = "# >>> dsh-local-cli\n- insert:\n    - id: dsh-local-cli\n      name: './dsh-local-cli/0000000000000000/index.mjs'\n# <<< dsh-local-cli\n"
+  await writeFile(patch, other + legacy)
+  await updateProfile('install', profile)
+  const result = await readFile(patch, 'utf8')
+  assert.ok(result.startsWith(other))
+  assert.equal(result.match(/- id: dsh-local-cli/g)?.length, 1)
+  assert.ok(!result.includes('0000000000000000'))
+  await updateProfile('uninstall', profile)
+  assert.equal(await readFile(patch, 'utf8'), other)
+  const inline = '# User configuration\n[{id: existing}]\n'
+  await writeFile(patch, inline)
+  await assert.rejects(updateProfile('install', profile), /行内数组/)
+  assert.equal(await readFile(patch, 'utf8'), inline)
+})

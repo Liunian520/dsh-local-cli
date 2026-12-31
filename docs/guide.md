@@ -9,9 +9,9 @@
 从 [GitHub Releases](https://github.com/Liunian520/dsh-local-cli/releases/latest) 下载同一版本的 `.tgz` 和 `SHA256SUMS.txt`。在空目录执行以下 PowerShell 命令，核对哈希与发布页记录是否一致，匹配后再解压。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\dsh-local-cli-1.0.2.tgz
+Get-FileHash -Algorithm SHA256 .\dsh-local-cli-1.0.3.tgz
 Get-Content .\SHA256SUMS.txt
-tar -xzf .\dsh-local-cli-1.0.2.tgz
+tar -xzf .\dsh-local-cli-1.0.3.tgz
 Set-Location .\package
 ```
 
@@ -20,7 +20,7 @@ Set-Location .\package
 ### 方式二 · 使用 Git 获取指定版本
 
 ```powershell
-git clone --branch v1.0.2 --depth 1 https://github.com/Liunian520/dsh-local-cli.git
+git clone --branch v1.0.3 --depth 1 https://github.com/Liunian520/dsh-local-cli.git
 Set-Location .\dsh-local-cli
 ```
 
@@ -47,6 +47,8 @@ npm run install:dsh
 ```
 
 脚本读取 `DSH_HOME`，未设置时默认使用用户主目录下的 `.dsh`。以下路径都以该目录为起点。
+
+DSH 首次初始化时可能生成仅有注释和 `[]` 的桌面配置。v1.0.3 会将空列表替换为插件条目，并在注册块里以注释保留原行。若卸载时没有其他条目，脚本恢复原来的空列表。如果期间添加了其他插件，则保留这些条目。已有非空行内根列表的配置需要先转换为 YAML 块列表。
 
 | 文件或目录 | 用途 |
 | --- | --- |
@@ -129,6 +131,7 @@ CLI 和扩展实际执行哪些操作取决于各自实现。插件没有额外�
 | 现象 | 如何处理 |
 | --- | --- |
 | 提示找不到桌面配置 | 先初始化 DSH Desktop，核对运行脚本与 DSH 是否使用相同的 `DSH_HOME` |
+| 旧版本提示「桌面配置使用空数组格式」 | 下载 v1.0.3 或更高版本，进入新解压的目录重新运行安装命令。保留原来的 `[]` 和注释即可 |
 | 终端能用，DSH 不显示平台 | 完全退出托盘应用再打开，检查 PATH 或指定绝对路径。只检测到一个 CLI 时只会注册该平台 |
 | 模型列表加载慢 | 先选择默认项。检查 CLI 自身登录、缓存与连接，等待重试时间后重新打开选择器 |
 | 恢复线程失败 | 确认本地 CLI 历史仍在、工作区未变，必要时在新 DSH 会话开始。插件不会自动重放原对话 |

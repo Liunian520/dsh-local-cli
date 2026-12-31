@@ -2,7 +2,7 @@
 
 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）普通会话里选择 **Codex CLI** 或 **Antigravity CLI（Agy）**。插件启动电脑上已有的命令行工具，把流式回复送回 DSH，并在下一轮继续对应的 CLI 线程。
 
-[下载 v1.0.2](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.0.2) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
+[下载 v1.0.3](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.0.3) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
 
 > **先了解数据会去哪里。** 本机运行的是 CLI。CLI 仍可能读取工作区、使用云端模型并产生费用。只读权限限制写入，不能保证文件内容留在本机。首次使用请选空白测试目录和只读权限。
 
@@ -24,11 +24,11 @@
 已在 Windows 与 DSH Desktop `0.3.0-rc.2` 组合上验证。需要 **Node.js 22 或更高版本**、npm、已初始化桌面配置的 DSH，以及至少一个已安装并能独立使用的 CLI。插件没有额外 npm 运行依赖。
 
 1. 启动过一次 DSH 桌面端后将其完全退出。确认要用的 CLI 在终端中能独立工作，登录通过各自的客户端完成。
-2. 从 [Releases](https://github.com/Liunian520/dsh-local-cli/releases/latest) 下载 `dsh-local-cli-1.0.2.tgz`，在下载目录打开 PowerShell。也可以直接解压同一版本的 Source code (zip)，进入含 `package.json` 的目录，跳过前两行。
+2. 从 [Releases](https://github.com/Liunian520/dsh-local-cli/releases/latest) 下载 `dsh-local-cli-1.0.3.tgz`，在下载目录打开 PowerShell。也可以直接解压同一版本的 Source code (zip)，进入含 `package.json` 的目录，跳过前两行。
 3. 运行以下命令。诊断会检查两个 CLI，若只安装了一个，另一个会报告缺失。可继续安装已就绪的平台。
 
 ```powershell
-tar -xzf .\dsh-local-cli-1.0.2.tgz
+tar -xzf .\dsh-local-cli-1.0.3.tgz
 cd package
 npm run doctor
 npm run install:dsh
@@ -36,7 +36,7 @@ npm run install:dsh
 
 4. 重新启动 DSH，选择一个可信的本机项目目录，新建普通会话。打开模型选择器，选择 **Codex CLI** 或 **Antigravity CLI (Agy)** 的默认模型。Agy 首次加载会先显示默认项，再异步更新模型列表。
 
-安装脚本会备份桌面端的 `cordis.patch.yml`，再加入一个带标记的插件条目。配置位置、自定义路径、更新和恢复方法见[使用指南](docs/guide.md)。
+安装脚本会备份桌面端的 `cordis.patch.yml`，再加入一个带标记的插件条目。**首次安装请使用 v1.0.3 或更高版本**，支持 DSH 新建的空列表配置。若旧版本提示「桌面配置使用空数组格式」，请直接换新版重新安装，无需手动编辑配置。配置位置、自定义路径和恢复方法见[使用指南](docs/guide.md)。
 
 ## 用两轮对话检查续聊
 
