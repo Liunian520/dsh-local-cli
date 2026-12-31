@@ -1,8 +1,8 @@
-# DSH Local CLI
+# ![插件图标](icon.svg) DSH Local CLI
 
 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）普通会话里选择 **Codex CLI** 或 **Antigravity CLI（Agy）**。插件启动电脑上已有的命令行工具，把流式回复送回 DSH，并在下一轮继续对应的 CLI 线程。
 
-[下载 v1.0.3](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.0.3) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
+[下载原生插件包 v1.1.0](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.0/dsh-local-cli-1.1.0.tgz) · [发布与校验](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.0) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
 
 > **先了解数据会去哪里。** 本机运行的是 CLI。CLI 仍可能读取工作区、使用云端模型并产生费用。只读权限限制写入，不能保证文件内容留在本机。首次使用请选空白测试目录和只读权限。
 
@@ -19,24 +19,19 @@
 
 当前接收**文本输入**。文件引用按 DSH 提供的文本路径处理。插件不直接上传图片，不处理子代理会话，也不会在两个平台间复制对话。
 
-## 快速安装
+## 在 DSH 中安装
 
-已在 Windows 与 DSH Desktop `0.3.0-rc.2` 组合上验证。需要 **Node.js 22 或更高版本**、npm、已初始化桌面配置的 DSH，以及至少一个已安装并能独立使用的 CLI。插件没有额外 npm 运行依赖。
+**v1.1.0 通过 DSH 原生插件管理器安装。** Windows 上已验证 DSH Desktop `0.3.0-rc.2`。先在本机安装并登录至少一个 CLI。插件包使用 DSH 自带的运行环境，安装时无需手工执行 npm 命令。
 
-1. 启动过一次 DSH 桌面端后将其完全退出。确认要用的 CLI 在终端中能独立工作，登录通过各自的客户端完成。
-2. 从 [Releases](https://github.com/Liunian520/dsh-local-cli/releases/latest) 下载 `dsh-local-cli-1.0.3.tgz`，在下载目录打开 PowerShell。也可以直接解压同一版本的 Source code (zip)，进入含 `package.json` 的目录，跳过前两行。
-3. 运行以下命令。诊断会检查两个 CLI，若只安装了一个，另一个会报告缺失。可继续安装已就绪的平台。
+> 以前运行过 `npm run install:dsh` 的用户，请先[移除旧版脚本注册项](docs/guide.md#从旧版迁移)。如果已经能在「已安装」里找到旧版，则直接在 DSH 中卸载旧版后再安装。
 
-```powershell
-tar -xzf .\dsh-local-cli-1.0.3.tgz
-cd package
-npm run doctor
-npm run install:dsh
-```
+1. [下载 dsh-local-cli-1.1.0.tgz](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.0/dsh-local-cli-1.1.0.tgz)，保存在固定目录，**无需解压**。核对[发布页](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.0)的 SHA-256。
+2. 在 DSH 打开 **插件 → 添加插件 → 安装第三方插件**。
+3. 在 **包名或地址** 粘贴压缩包的完整路径，例如 `C:\Tools\DSH\dsh-local-cli-1.1.0.tgz`。粘贴时去掉路径两端的引号。
+4. 点击 **安装**，核对来源，勾选 **立即启用** 并确认。若 DSH 提示重启，按提示操作。
+5. 打开 **插件 → 已安装**，查找 **DSH Local CLI · 本机命令行**，包名为 `dsh-local-cli`。在普通工作区会话里打开模型选择器，选择带有 `CLI` 标记的模型。
 
-4. 重新启动 DSH，选择一个可信的本机项目目录，新建普通会话。打开模型选择器，选择 **Codex CLI** 或 **Antigravity CLI (Agy)** 的默认模型。Agy 首次加载会先显示默认项，再异步更新模型列表。
-
-安装脚本会备份桌面端的 `cordis.patch.yml`，再加入一个带标记的插件条目。**首次安装请使用 v1.0.3 或更高版本**，支持 DSH 新建的空列表配置。若旧版本提示「桌面配置使用空数组格式」，请直接换新版重新安装，无需手动编辑配置。配置位置、自定义路径和恢复方法见[使用指南](docs/guide.md)。
+插件列表中的一张卡片同时管理两个平台。只检测到一个 CLI 时，模型列表只显示该平台。Agy 首次加载会先显示默认项，再异步更新目录。
 
 ## 用两轮对话检查续聊
 
@@ -66,15 +61,17 @@ npm run install:dsh
 
 每轮启动时重新读取权限。**降权或进出完全访问模式会开启新的 CLI 线程**。切换平台后，当前平台只能继续它自己的历史。DSH 的逐条审批弹窗不会接管外部 CLI。详细限制请阅读[权限与数据流](docs/guide.md#权限与数据流)。
 
-## 更新和卸载
+## 启停、更新和卸载
 
-用新版本的目录重新执行 `npm run install:dsh` 并重启 DSH。要停用脚本安装的插件，在解压目录运行以下命令，然后重启 DSH。
+在 **插件 → 已安装** 中找到 **DSH Local CLI · 本机命令行**。先让正在运行的对话结束，再操作卡片上的开关或卸载按钮。
 
-```powershell
-npm run uninstall:dsh
-```
+| 操作 | 插件列表 | 模型选择器 |
+| --- | --- | --- |
+| 停用 | 保留卡片，开关关闭 | 移除本插件提供的模型 |
+| 启用 | 开关打开 | 恢复可用的 CLI 平台 |
+| 卸载并确认 | 删除卡片 | 移除本插件提供的模型 |
 
-卸载只移除脚本管理的注册块。备份、历史记录、版本目录以及独立安装的 CLI 都会保留。
+更新本地压缩包版本时，在 DSH 卸载旧版后再安装新版。独立安装的 CLI 和它们的登录信息由各自的客户端管理。详见[版本管理与卸载](docs/guide.md#版本管理与卸载)。
 
 ## 项目与反馈
 

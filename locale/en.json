@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Local CLI",
+    "description": "Use local Codex CLI and Antigravity CLI (Agy) from DSH chats with streaming, thread resumption and per-turn permissions."
+  }
+}

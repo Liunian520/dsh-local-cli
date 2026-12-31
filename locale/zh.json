@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH Local CLI · 本机命令行",
+    "description": "在 DSH 普通会话中调用本机 Codex CLI 和 Antigravity CLI（Agy），支持流式回复、续聊及权限切换。"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-cli",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "DSH 原生会话中的 Codex 与 Antigravity 本机 CLI 适配器",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Liunian520/dsh-local-cli.git" },
@@ -8,20 +8,26 @@
   "bugs": { "url": "https://github.com/Liunian520/dsh-local-cli/issues" },
   "type": "module",
   "main": "./index.mjs",
-  "exports": { ".": "./index.mjs", "./package.json": "./package.json", "./cordis.patch.yml": "./cordis.patch.yml" },
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
   "files": [
     "index.mjs", "cordis.patch.yml", "README.md", "LICENSE", "CONTRIBUTING.md", "docs/guide.md", "docs/testing.md",
     "lib/codex.mjs", "lib/commands.mjs", "lib/models.mjs", "lib/runner.mjs", "lib/stream.mjs",
-    "scripts/profile.mjs", "scripts/doctor.mjs",
+    "icon.svg", "locale/en.json", "locale/zh.json", "scripts/doctor.mjs",
+    "test/bundle.test.mjs",
     "test/contract.test.mjs", "test/dsh.test.mjs", "test/fixture-cli.mjs", "test/native-smoke.mjs"
   ],
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:native": "node --test test/native-smoke.mjs",
-    "doctor": "node scripts/doctor.mjs",
-    "install:dsh": "node scripts/profile.mjs install",
-    "uninstall:dsh": "node scripts/profile.mjs uninstall"
+    "doctor": "node scripts/doctor.mjs"
   },
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml", "listedByDefault": true } }
 }
