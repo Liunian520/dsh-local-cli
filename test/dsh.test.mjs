@@ -84,6 +84,20 @@ test('DSH · real Cordis, session persistence, native agent loop, simulated CLI 
   const b = await answer('B', '续聊 B')
   assert.equal(a.cliId, b.cliId)
   assert.notEqual(first.cliId, a.cliId)
+  const pid = async () => {
+    send('pid')
+    await handle.agent.whenIdle()
+    assert.equal((await last('turn/end')).reason.kind, 'completed')
+    const { message } = await last('assistant/message')
+    assert.equal(message.source.replayState.response.cliId, a.cliId)
+    const value = Number(message.content.find(c => c.type === 'text').text)
+    assert(value > 0)
+    return value
+  }
+  const readPid = await pid()
+  assert.equal(await pid(), readPid, 'Agy must reuse a compatible process')
+  ctx.permissionPresets.set(handle.agent.session, 'workspace-write')
+  assert.notEqual(await pid(), readPid, 'switching permissions requires a fresh process')
   handle.agent.model.select({ provider: 'cli-codex', model: 'default' })
   ctx.permissionPresets.set(handle.agent.session, 'workspace-write')
   const changed = await answer('权限', '续聊 权限')

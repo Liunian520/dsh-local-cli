@@ -2,7 +2,7 @@
 
 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）普通会话里选择 **Codex CLI** 或 **Antigravity CLI（Agy）**。插件启动电脑上已有的命令行工具，把流式回复送回 DSH，并在下一轮继续对应的 CLI 线程。
 
-[下载原生插件包 v1.1.0](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.0/dsh-local-cli-1.1.0.tgz) · [发布与校验](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.0) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
+[下载原生插件包 v1.1.1](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.1/dsh-local-cli-1.1.1.tgz) · [发布与校验](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.1) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
 
 > **先了解数据会去哪里。** 本机运行的是 CLI。CLI 仍可能读取工作区、使用云端模型并产生费用。只读权限限制写入，不能保证文件内容留在本机。首次使用请选空白测试目录和只读权限。
 
@@ -21,13 +21,13 @@
 
 ## 在 DSH 中安装
 
-**v1.1.0 通过 DSH 原生插件管理器安装。** Windows 上已验证 DSH Desktop `0.3.0-rc.2`。先在本机安装并登录至少一个 CLI。插件包使用 DSH 自带的运行环境，安装时无需手工执行 npm 命令。
+**v1.1.1 通过 DSH 原生插件管理器安装。** Windows 上已验证 DSH Desktop `0.3.0-rc.2`。先在本机安装并登录至少一个 CLI。插件包使用 DSH 自带的运行环境，安装时无需手工执行 npm 命令。
 
 > 以前运行过 `npm run install:dsh` 的用户，请先[移除旧版脚本注册项](docs/guide.md#从旧版迁移)。如果已经能在「已安装」里找到旧版，则直接在 DSH 中卸载旧版后再安装。
 
-1. [下载 dsh-local-cli-1.1.0.tgz](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.0/dsh-local-cli-1.1.0.tgz)，保存在固定目录，**无需解压**。核对[发布页](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.0)的 SHA-256。
+1. [下载 dsh-local-cli-1.1.1.tgz](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.1/dsh-local-cli-1.1.1.tgz)，保存在固定目录，**无需解压**。核对[发布页](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.1)的 SHA-256。
 2. 在 DSH 打开 **插件 → 添加插件 → 安装第三方插件**。
-3. 在 **包名或地址** 粘贴压缩包的完整路径，例如 `C:\Tools\DSH\dsh-local-cli-1.1.0.tgz`。粘贴时去掉路径两端的引号。
+3. 在 **包名或地址** 粘贴压缩包的完整路径，例如 `C:\Tools\DSH\dsh-local-cli-1.1.1.tgz`。粘贴时去掉路径两端的引号。
 4. 点击 **安装**，核对来源，勾选 **立即启用** 并确认。若 DSH 提示重启，按提示操作。
 5. 打开 **插件 → 已安装**，查找 **DSH Local CLI · 本机命令行**，包名为 `dsh-local-cli`。在普通工作区会话里打开模型选择器，选择带有 `CLI` 标记的模型。
 
@@ -46,6 +46,12 @@
 > 把上一轮的代号写入当前目录的 check.txt。只写代号，不要修改其他文件。
 
 打开 `check.txt` 检查内容。第二轮没有重复代号，文件内容可帮助判断续聊与写入是否都成功。若要检验只读约束、分段输出和实际线程 ID，参见[完整验证方法](docs/testing.md)。
+
+## v1.1.1 的 Agy 续聊优化
+
+Agy 在返回第一段正文前可能要等几十秒。新版将 CLI 的初始化和输入确认事件显示为进度，正文仍按实际收到的增量转发。同一会话在 60 秒内继续追问，工作目录、线程、模型、推理档位和权限都不变时，可以复用上轮的 Agy 进程。切换权限会重新启动进程。
+
+一次真实对照中，第二轮从发送消息到收到首段正文的时间从 **29.48 秒降至 16.03 秒**。首次启动仍用了 29.65 秒，切换权限并写文件的一轮用了 37.60 秒。模型响应时间有波动，短回复仍可能集中出现。[查看逐段计时与测试范围](docs/testing.md#agy-流式输出与续聊计时)。
 
 ## v1.1.0 双平台实测
 
@@ -67,7 +73,7 @@
 | 供应商 ID | `cli-codex` | `cli-agy` |
 | 模型来源 | 本机 Codex 模型缓存 | `agy models`，可能联网 |
 | 正文输出 | 默认 `app-server --stdio`，转发正文增量 | `stream-json`，转发 `step_update` |
-| 恢复会话 | `thread/resume`，兼容模式使用 `exec resume` | `--conversation` |
+| 恢复会话 | `thread/resume`，兼容模式使用 `exec resume` | 优先复用兼容进程，需要重启时使用 `--conversation` 恢复可续聊线程 |
 | 只读 | `read-only` | `plan` 和 `--sandbox`，设置工具拒绝列表 |
 | 工作区可写 | `workspace-write` | `accept-edits` 和 `--sandbox`，限制工作区外访问 |
 | 完全访问且无需审批 | `danger-full-access` | `accept-edits`，保留 CLI 自身检查 |

@@ -1,6 +1,7 @@
 import { stdin, stdout, argv } from 'node:process'
 import { randomUUID } from 'node:crypto'
 import { text } from 'node:stream/consumers'
+import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
@@ -10,16 +11,32 @@ if (args[0] === 'models') {
   console.log('gemini-test-high\tGemini Test (High)\ngemini-test-low\tGemini Test (Low)')
   process.exit(0)
 }
-const input = await text(stdin)
 const codex = args[0] === 'exec'
 const agy = args.includes('--input-format')
-const prompt = agy ? JSON.parse(input).message.content : input
-assert(!args.includes(prompt))
 assert(!process.env.DSH_TEST_SECRET)
 const resume = codex ? args.includes('resume') && args.at(-2) : option('--conversation')
 const id = resume || randomUUID()
-const response = (resume ? '续聊 ' : '首轮 ') + prompt
 const emit = data => stdout.write(JSON.stringify(data) + '\n')
+if (agy) {
+  let first = true
+  emit({ event: 'init', conversation_id: id })
+  for await (const line of createInterface({ input: stdin })) {
+    const prompt = JSON.parse(line).message.content
+    assert(!args.includes(prompt))
+    emit({ event: 'step_update', step_update: { step_type: 'user_input', conversation_id: id } })
+    if (prompt === 'hang') await delay(30000)
+    const response = prompt === 'pid' ? String(process.pid) : (!first || resume ? '续聊 ' : '首轮 ') + prompt
+    first = false
+    emit({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: response } })
+    if (prompt === 'broken') process.exit(0)
+    emit({ event: 'result', result: { conversation_id: prompt === 'wrong-id' ? randomUUID() : id, status: 'SUCCESS', response } })
+  }
+  process.exit(0)
+}
+const input = await text(stdin)
+const prompt = input
+assert(!args.includes(prompt))
+const response = (resume ? '续聊 ' : '首轮 ') + prompt
 if (prompt === 'exit') {
   process.stderr.write('token=fixture-secret')
   process.exit(9)
@@ -44,8 +61,4 @@ if (codex) {
   stdout.write(message.subarray(split))
   stdout.write('\r\n')
   emit({ type: 'turn.completed', usage: { input_tokens: 31, cached_input_tokens: 7, output_tokens: 6 } })
-} else if (agy) {
-  emit({ event: 'init', conversation_id: id })
-  emit({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: response } })
-  emit({ event: 'result', result: { conversation_id: id, status: 'SUCCESS', response } })
 } else throw new Error('Unexpected fixture protocol')

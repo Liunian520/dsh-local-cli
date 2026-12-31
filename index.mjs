@@ -4,6 +4,7 @@ import { runLines } from './lib/runner.mjs'
 import { translate } from './lib/stream.mjs'
 import { addAbortListener } from 'node:events'
 import { codexRpc } from './lib/codex.mjs'
+import { AgySessions } from './lib/agy.mjs'
 
 export const name = 'dsh-local-cli'
 export const inject = ['llm', 'agents', 'sessions', 'permissionPresets']
@@ -126,6 +127,10 @@ class LocalAdapter {
       const identity = { provider, sessionId, cwd, permission: mode }
       const resume = continuation(messages, identity)
       const params = { ...identity, ...selection, resume, prompt }
+      if (provider === 'cli-agy' && this.bridge.agy.idleMs) {
+        launched.set(session, { seq })
+        return yield* this.bridge.agy.stream(this.catalog.command, params, signal, timeoutMs)
+      }
       const request = provider === 'cli-codex' && this.bridge.codexTransport === 'app-server'
         ? { args: ['app-server', '--stdio', ...(mode === 'danger-full-access' ? [] : ['-c', 'mcp_servers={}'])],
             rpc: codexRpc(params) }
@@ -153,10 +158,24 @@ export function apply(ctx, config = {}) {
   }
   const codexTransport = config.codexTransport ?? 'app-server'
   if (!['app-server', 'exec'].includes(codexTransport)) throw new Error('请为 codexTransport 指定 app-server 或 exec。')
-  const bridge = { ctx, lifetime, active, launched: new WeakMap(), timeoutMs, codexTransport }
-  ctx.effect(() => () => lifetime.abort(new Error('本机 CLI 插件已卸载。')))
+  const agyIdleMs = config.agyIdleMs ?? 60000
+  if (!Number.isInteger(agyIdleMs) || agyIdleMs < 0 || agyIdleMs > 2_147_483_647) {
+    throw new Error('agyIdleMs 必须是 0 到 2147483647 之间的整数。')
+  }
+  const agy = new AgySessions(agyIdleMs)
+  const bridge = { ctx, lifetime, active, launched: new WeakMap(), timeoutMs, codexTransport, agy }
+  ctx.effect(() => () => {
+    lifetime.abort(new Error('本机 CLI 插件已卸载。'))
+    agy.drop()
+  })
+  ctx.on('agent/disposed', ({ agent }) => {
+    agy.drop(agent.id)
+    active.get(agent.id)?.abort(new Error('会话已关闭。'))
+  }, { global: true })
   ctx.on('session/event', (session, event) => {
+    if (event.type === 'model/selection') agy.drop(session.id)
     if (['permission/preset', 'sandbox/mode', 'approval/policy'].includes(event.type)) {
+      agy.drop(session.id)
       active.get(session.id)?.abort(new Error('权限设置已更改，CLI 已停止。请重新发送。'))
     }
   }, { global: true })

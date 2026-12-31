@@ -8,6 +8,7 @@ import { translate } from '../lib/stream.mjs'
 import { runLines, diagnostic } from '../lib/runner.mjs'
 import { promptOf, continuation } from '../index.mjs'
 import { codexRpc } from '../lib/codex.mjs'
+import { AgySessions } from '../lib/agy.mjs'
 
 const cwd = process.cwd()
 const prompt = '--model fake " | & %PATH%\r\n第二行 😀'
@@ -117,6 +118,71 @@ test('Agy 仅显示模型输出，工具参数和用户输入不会回显', asyn
   assert.equal(chunks.filter(c => c.type === 'text-delta').map(c => c.text).join(''), '答案')
   assert(!JSON.stringify(chunks).includes('private'))
   assert.equal(chunks.find(c => c.type === 'usage').usage.inputTokens, 5)
+})
+
+test('Agy 在首段前显示真实的初始化和输入进度，每种状态仅一次', async () => {
+  const init = { event: 'init', conversation_id: 'test-id' }
+  const input = { event: 'step_update', step_update: { step_type: 'user_input', text_delta: 'private' } }
+  const chunks = await requests('cli-agy', [init, init, input, input,
+    { event: 'result', result: { status: 'SUCCESS', response: '正文' } }])
+  const status = chunks.filter(c => c.type === 'reasoning-delta')
+  assert.equal(status.length, 2)
+  assert(status.every(c => c.text.startsWith('Agy · ') && !c.text.includes('private')))
+  assert(chunks.indexOf(status[1]) < chunks.findIndex(c => c.type === 'text-delta'))
+  assert.equal(chunks.find(c => c.type === 'text-delta').text, '正文')
+})
+
+const agyRequest = { ...opt, provider: 'cli-agy', sessionId: 's1', prompt: 'pid' }
+async function round(pool, options = {}, signal = new AbortController().signal, timeout = 4000) {
+  const frames = await Array.fromAsync(pool.stream(cmd, { ...agyRequest, ...options }, signal, timeout))
+  const text = frames.filter(c => c.type === 'text-delta').map(c => c.text).join('')
+  return { text, id: frames.at(-1).replayState.response.cliId }
+}
+
+test('Agy 仅复用匹配的会话、线程、目录、模型、推理档位和权限', async t => {
+  const pool = new AgySessions(5000)
+  t.after(() => pool.drop())
+  const first = await round(pool)
+  let options = { resume: first.id }
+  let last = await round(pool, options)
+  assert.deepEqual(last, first)
+  for (const change of [{ model: 'test' }, { effort: 'low' }, { sessionId: 's2' },
+    { cwd: join(cwd, 'test') }, { permission: 'workspace-write' }, { resume: 'other' }]) {
+    options = { ...options, ...change }
+    const next = await round(pool, options)
+    assert.notEqual(next.text, last.text)
+    assert.equal(next.id, options.resume)
+    last = next
+  }
+})
+
+test('Agy 空闲后退出，再次调用用旧线程启动新进程', { timeout: 6000 }, async t => {
+  const pool = new AgySessions(60)
+  t.after(() => pool.drop())
+  const first = await round(pool)
+  const ended = pool.idle.pipe.done
+  assert.equal(await ended, 0)
+  assert.equal(pool.idle, undefined)
+  const next = await round(pool, { resume: first.id })
+  assert.notEqual(next.text, first.text)
+  assert.equal(next.id, first.id)
+})
+
+test('Agy 断流、线程不匹配、超时和取消均不得留下可复用进程', { timeout: 9000 }, async t => {
+  const pool = new AgySessions(5000)
+  t.after(() => pool.drop())
+  for (const [prompt, error] of [['broken', /完整文本/], ['wrong-id', /不一致/], ['hang', /timeout/i]]) {
+    const { id } = await round(pool)
+    await assert.rejects(round(pool, { prompt, resume: id }, undefined, 500), error)
+    assert.equal(pool.idle, undefined)
+  }
+  const { id } = await round(pool)
+  const controller = new AbortController()
+  const turn = pool.stream(cmd, { ...agyRequest, resume: id, prompt: 'hang' }, controller.signal, 4000)
+  await turn.next()
+  controller.abort(new Error('cancel pending turn'))
+  await assert.rejects(Array.fromAsync(turn), /cancel pending turn/)
+  assert.equal(pool.idle, undefined)
 })
 
 test('CLI 失败、截断、空结果和不一致的会话均不得提交成功记录', async () => {
