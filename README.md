@@ -2,7 +2,7 @@
 
 在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）普通会话里选择 **Codex CLI** 或 **Antigravity CLI（Agy）**。插件启动电脑上已有的命令行工具，把流式回复送回 DSH，并在下一轮继续对应的 CLI 线程。
 
-[下载原生插件包 v1.1.1](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.1/dsh-local-cli-1.1.1.tgz) · [发布与校验](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.1) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
+[下载原生插件包 v1.1.2](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.2/dsh-local-cli-1.1.2.tgz) · [发布与校验](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.2) · [安装与排错](docs/guide.md) · [实现与测试](docs/testing.md) · [MIT 许可证](LICENSE)
 
 > **先了解数据会去哪里。** 本机运行的是 CLI。CLI 仍可能读取工作区、使用云端模型并产生费用。只读权限限制写入，不能保证文件内容留在本机。首次使用请选空白测试目录和只读权限。
 
@@ -21,13 +21,13 @@
 
 ## 在 DSH 中安装
 
-**v1.1.1 通过 DSH 原生插件管理器安装。** Windows 上已验证 DSH Desktop `0.3.0-rc.2`。先在本机安装并登录至少一个 CLI。插件包使用 DSH 自带的运行环境，安装时无需手工执行 npm 命令。
+**v1.1.2 通过 DSH 原生插件管理器安装。** Windows 上已验证 DSH Desktop `0.3.0-rc.2`。先在本机安装并登录至少一个 CLI。插件包使用 DSH 自带的运行环境，安装时无需手工执行 npm 命令。
 
 > 以前运行过 `npm run install:dsh` 的用户，请先[移除旧版脚本注册项](docs/guide.md#从旧版迁移)。如果已经能在「已安装」里找到旧版，则直接在 DSH 中卸载旧版后再安装。
 
-1. [下载 dsh-local-cli-1.1.1.tgz](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.1/dsh-local-cli-1.1.1.tgz)，保存在固定目录，**无需解压**。核对[发布页](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.1)的 SHA-256。
+1. [下载 dsh-local-cli-1.1.2.tgz](https://github.com/Liunian520/dsh-local-cli/releases/download/v1.1.2/dsh-local-cli-1.1.2.tgz)，保存在固定目录，**无需解压**。核对[发布页](https://github.com/Liunian520/dsh-local-cli/releases/tag/v1.1.2)的 SHA-256。
 2. 在 DSH 打开 **插件 → 添加插件 → 安装第三方插件**。
-3. 在 **包名或地址** 粘贴压缩包的完整路径，例如 `C:\Tools\DSH\dsh-local-cli-1.1.1.tgz`。粘贴时去掉路径两端的引号。
+3. 在 **包名或地址** 粘贴压缩包的完整路径，例如 `C:\Tools\DSH\dsh-local-cli-1.1.2.tgz`。粘贴时去掉路径两端的引号。
 4. 点击 **安装**，核对来源，勾选 **立即启用** 并确认。若 DSH 提示重启，按提示操作。
 5. 打开 **插件 → 已安装**，查找 **DSH Local CLI · 本机命令行**，包名为 `dsh-local-cli`。在普通工作区会话里打开模型选择器，选择带有 `CLI` 标记的模型。
 
@@ -46,6 +46,12 @@
 > 把上一轮的代号写入当前目录的 check.txt。只写代号，不要修改其他文件。
 
 打开 `check.txt` 检查内容。第二轮没有重复代号，文件内容可帮助判断续聊与写入是否都成功。若要检验只读约束、分段输出和实际线程 ID，参见[完整验证方法](docs/testing.md)。
+
+## v1.1.2 的无活动超时
+
+Codex 和 Agy 运行超过 30 分钟仍可继续。默认从最近一次 CLI 输出开始计算，连续 30 分钟无活动才会自动停止。后台工具的开始、进度和完成事件即使没有显示在聊天框里，也会重新计时。手动停止、切换权限和停用插件仍会中止当前调用。
+
+如果工具长时间静默，CLI 没有发出任何事件或输出，插件就无法判断它是否仍在工作。可以按需[调整无活动时限](docs/guide.md#可选参数)。[查看超时测试](docs/testing.md#无活动超时验证)。
 
 ## v1.1.1 的 Agy 续聊优化
 

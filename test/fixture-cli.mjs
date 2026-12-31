@@ -17,6 +17,12 @@ assert(!process.env.DSH_TEST_SECRET)
 const resume = codex ? args.includes('resume') && args.at(-2) : option('--conversation')
 const id = resume || randomUUID()
 const emit = data => stdout.write(JSON.stringify(data) + '\n')
+async function toolWork(event) {
+  for (let n = 0; n < 6; n++) {
+    await delay(250)
+    emit(event)
+  }
+}
 if (agy) {
   let first = true
   emit({ event: 'init', conversation_id: id })
@@ -25,6 +31,9 @@ if (agy) {
     assert(!args.includes(prompt))
     emit({ event: 'step_update', step_update: { step_type: 'user_input', conversation_id: id } })
     if (prompt === 'hang') await delay(30000)
+    if (prompt === 'working') {
+      await toolWork({ event: 'step_update', step_update: { step_type: 'run_command', step_index: 1 } })
+    }
     const response = prompt === 'pid' ? String(process.pid) : (!first || resume ? '续聊 ' : '首轮 ') + prompt
     first = false
     emit({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: response } })
@@ -52,6 +61,7 @@ if (codex) {
   emit({ type: 'item.started', item: { id: 'run', type: 'command_execution' } })
   if (prompt === 'hang') await delay(30000)
   if (prompt === 'wait') await delay(180)
+  if (prompt === 'working') await toolWork({ type: 'item.updated', item: { id: 'run', type: 'command_execution' } })
   const message = Buffer.from(JSON.stringify({ type: 'item.completed', item: {
     id: 'a', type: 'agent_message', text: response,
   } }))

@@ -7,7 +7,7 @@ async function check(provider) {
   try {
     const command = executable(provider)
     const cwd = homedir()
-    const probe = args => Array.fromAsync(runLines({ provider, command, cwd, args, timeoutMs: 15000 }))
+    const probe = args => Array.fromAsync(runLines({ provider, command, cwd, args, timeoutMs: 15000, fixedTimeout: true }))
     const version = (await probe(['--version'])).at(-1)
     const options = invocation({ provider, cwd, permission: 'read-only', model: 'default', prompt: '' })
     await probe([...options.args, '--help'])

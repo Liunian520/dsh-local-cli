@@ -11,12 +11,13 @@ import { tmpdir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { text } from 'node:stream/consumers'
 import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import { environment, invocation, executable } from '../lib/commands.mjs'
 import { diagnostic, runLines } from '../lib/runner.mjs'
 import { codexRpc } from '../lib/codex.mjs'
 import { translate } from '../lib/stream.mjs'
 
-function reply(req, res) {
+async function reply(req, res, paced) {
   req.resume()
   if (!req.url.includes('/responses')) {
     res.writeHead(404)
@@ -30,7 +31,11 @@ function reply(req, res) {
     content: [{ type: 'output_text', text: 'LOCAL_OK', annotations: [] }] }
   event('response.created', { response: { id: 'resp_test', output: [], status: 'in_progress' } })
   event('response.output_item.added', { output_index: 0, item: { ...item, content: [] } })
-  for (const delta of ['LOCAL_', 'OK']) event('response.output_text.delta', { output_index: 0, item_id: item.id, content_index: 0, delta })
+  for (const delta of paced ? 'LOCAL_OK' : ['LOCAL_', 'OK']) {
+    if (paced) await delay(1000)
+    if (res.destroyed) return
+    event('response.output_text.delta', { output_index: 0, item_id: item.id, content_index: 0, delta })
+  }
   event('response.output_item.done', { output_index: 0, item })
   event('response.completed', { response: { id: 'resp_test', status: 'completed', output: [item],
     usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12 } } })
@@ -40,7 +45,8 @@ function reply(req, res) {
 for (const provider of ['cli-codex', 'cli-agy']) {
   test(provider + ' · installed binary', { timeout: 200000 }, async t => {
     const cwd = await mkdtemp(join(tmpdir(), 'DSH 测试 CLI-'))
-    const server = createServer(reply)
+    let paced = false
+    const server = createServer((req, res) => reply(req, res, paced))
     t.after(async () => {
       server.closeAllConnections()
       server.close()
@@ -97,9 +103,19 @@ for (const provider of ['cli-codex', 'cli-agy']) {
             '-c', 'model_providers.localtest={name="Local",base_url="' + url + '/v1",wire_api="responses"}']
           const signal = AbortSignal.timeout(45000)
           const rpc = codexRpc({ ...opts, permission })
-          const frames = runLines({ command, provider, cwd, args, rpc, signal, timeoutMs: 45000 })
+          // Exercise the real app-server with a stream longer than the idle limit.
+          paced = !!opts.resume
+          const timeoutMs = paced ? 5000 : 45000
+          const start = performance.now()
+          const frames = runLines({ command, provider, cwd, args, rpc, signal, timeoutMs })
           const chunks = await Array.fromAsync(translate(frames, { provider }, signal))
-          assert.deepEqual(chunks.filter(c => c.type === 'text-delta').map(c => c.text), ['LOCAL_', 'OK'])
+          const deltas = chunks.filter(c => c.type === 'text-delta').map(c => c.text)
+          assert.equal(deltas.join(''), 'LOCAL_OK')
+          if (paced) {
+            const elapsed = Math.round(performance.now() - start)
+            assert(elapsed > timeoutMs && deltas.length > 1)
+            t.diagnostic('Codex: ' + deltas.length + ' deltas, ' + elapsed + ' ms total, ' + timeoutMs + ' ms idle limit')
+          } else assert.deepEqual(deltas, ['LOCAL_', 'OK'])
           const id = chunks.at(-1).replayState.response.cliId
           if (opts.resume) assert.equal(id, opts.resume)
           opts.resume = id

@@ -228,6 +228,70 @@ test('Codex 沙箱或线程不匹配时在发出用户消息前终止', () => {
   }
 })
 
+function pacedChild(source, options = {}) {
+  return runLines({ command: { file: process.execPath, prefix: ['--input-type=module', '-e'] },
+    provider: 'cli-codex', cwd, args: ["import { setTimeout as delay } from 'node:timers/promises';" + source],
+    timeoutMs: 900, ...options })
+}
+
+test('Codex 后台 RPC 事件即使不显示在 DSH 中也延长本轮', async () => {
+  let calls = 0
+  const rpc = { start(input) { input.end() }, receive(line) { calls++; if (line === 'done') return line } }
+  const lines = pacedChild(`
+    for (let n = 0; n < 7; n++) {
+      await delay(220)
+      console.log(JSON.stringify({ method: 'item/commandExecution/outputDelta' }))
+    }
+    console.log('done')`, { rpc })
+  assert.deepEqual(await Array.fromAsync(lines), ['done'])
+  assert.equal(calls, 8)
+})
+
+test('未换行的 stdout 和只有 stderr 的输出都能重置无活动计时', async () => {
+  const lines = pacedChild(`
+    for (const stream of [process.stdout, process.stderr]) {
+      for (let i = 0; i < 5; i++) {
+        await delay(240)
+        stream.write('x')
+      }
+    }`)
+  assert.deepEqual(await Array.fromAsync(lines), ['xxxxx'])
+})
+
+test('最后一次输出后持续静默才超时，外部停止无须等待', async () => {
+  const work = pacedChild("await delay(450); console.log('last'); await delay(20000)")
+  assert.equal((await work.next()).value, 'last')
+  const last = performance.now()
+  await assert.rejects(work.next(), e => e.name === 'TimeoutError' && /无活动/.test(e.message))
+  assert(performance.now() - last >= 800)
+  const controller = new AbortController()
+  const ongoing = pacedChild("setInterval(() => console.log('working'), 100)", { signal: controller.signal })
+  await ongoing.next()
+  controller.abort(new Error('manual stop'))
+  await assert.rejects(Array.fromAsync(ongoing), /manual stop/)
+})
+
+test('Agy 复用进程后按本轮独立计时，后台工具活动有效', async t => {
+  const pool = new AgySessions(5000)
+  t.after(() => pool.drop())
+  const first = await round(pool, {}, undefined, 900)
+  const next = await round(pool, { prompt: 'working', resume: first.id }, undefined, 900)
+  assert.equal(next.text, '续聊 working')
+  assert.equal((await round(pool, { resume: first.id })).text, first.text)
+})
+
+test('活跃进程不会延长其他进程的静默时间或目录检查的总时限', async () => {
+  const output = "for (let i = 0; i < 9; i++) { await delay(200); console.log('data') }"
+  const [active] = await Promise.all([
+    Array.fromAsync(pacedChild(output)),
+    assert.rejects(Array.fromAsync(pacedChild('await delay(10000)')),
+      e => e.name === 'TimeoutError' && e.message.includes('无活动')),
+    assert.rejects(Array.fromAsync(pacedChild(output, { fixedTimeout: true })),
+      e => e.name === 'TimeoutError' && e.message.includes('检查超时')),
+  ])
+  assert.equal(active.length, 9)
+})
+
 test('进程超时、启动失败和非零退出均可回收，诊断隐藏密钥', { timeout: 6000 }, async () => {
   const run = (input, command = cmd) => Array.fromAsync(runLines({ command, provider: 'cli-codex', cwd,
     args: ['exec', '--json', '--sandbox'], input, timeoutMs: 500 }))

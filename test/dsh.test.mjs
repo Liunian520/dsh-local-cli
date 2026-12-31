@@ -45,7 +45,7 @@ test('DSH · real Cordis, session persistence, native agent loop, simulated CLI 
     'workspace-write': { sandbox: 'workspace-write', approval: 'ask' },
     'danger-full-access': { sandbox: 'danger-full-access', approval: 'never' },
   } })
-  const fiber = ctx.plugin(plugin, { paths: { codex: fixture, agy: fixture }, timeoutMs: 9000, codexTransport: 'exec' })
+  const fiber = ctx.plugin(plugin, { paths: { codex: fixture, agy: fixture }, timeoutMs: 1000, codexTransport: 'exec' })
   await fiber.await()
   assert.deepEqual(ctx.llm.listProviders().map(p => p.id), ['cli-codex', 'cli-agy'])
   for (const route of ctx.llm.listProviders()) {
@@ -79,10 +79,12 @@ test('DSH · real Cordis, session persistence, native agent loop, simulated CLI 
   handle = await ctx.agents.resume({ resumeSessionId: id, agentOptions: { provider: 'cli-codex', model: 'default' } })
   const again = await answer('接着说', '续聊 接着说')
   assert.equal(again.cliId, first.cliId)
+  assert.equal((await answer('working', '续聊 working')).cliId, first.cliId)
   handle.agent.model.select({ provider: 'cli-agy', model: 'default' })
   const a = await answer('A', '首轮 A')
   const b = await answer('B', '续聊 B')
   assert.equal(a.cliId, b.cliId)
+  assert.equal((await answer('working', '续聊 working')).cliId, a.cliId)
   assert.notEqual(first.cliId, a.cliId)
   const pid = async () => {
     send('pid')
