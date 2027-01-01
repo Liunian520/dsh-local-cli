@@ -120,6 +120,36 @@ test('Agy 仅显示模型输出，工具参数和用户输入不会回显', asyn
   assert.equal(chunks.find(c => c.type === 'usage').usage.inputTokens, 5)
 })
 
+test('Agy 返回成功但空白且有拒绝记录时，只提示权限问题', async () => {
+  const empty = denied_actions => requests('cli-agy', [
+    { event: 'result', result: { conversation_id: 'a1', status: 'SUCCESS', response: ' ', denied_actions } },
+  ])
+  await assert.rejects(empty([{ action: 'command', display_name: 'private-command' }]), error => {
+    assert.match(error.message, /命令.*权限/)
+    assert.doesNotMatch(error.message, /private|登录|模型/)
+    return true
+  })
+  await assert.rejects(empty([{ action: 'private-tool' }]), error => {
+    assert.match(error.message, /工具.*权限/)
+    assert.doesNotMatch(error.message, /private/)
+    return true
+  })
+  await assert.rejects(empty([]), /完整文本/)
+})
+
+test('Agy 有工具被拒绝但给出有效回复时，保留流式正文和最终补全', async () => {
+  for (const response of ['', '已有答复']) {
+    const chunks = await requests('cli-agy', [
+      { event: 'step_update', step_update: { step_type: 'agent_response', text_delta: '已有' } },
+      { event: 'result', result: { conversation_id: 'a1', status: 'SUCCESS', response,
+        denied_actions: [{ action: 'command', display_name: 'private-command' }] } },
+    ])
+    assert.equal(chunks.filter(c => c.type === 'text-delta').map(c => c.text).join(''), response || '已有')
+    assert.equal(chunks.at(-1).type, 'finish')
+    assert(!JSON.stringify(chunks).includes('private'))
+  }
+})
+
 test('Agy 在首段前显示真实的初始化和输入进度，每种状态仅一次', async () => {
   const init = { event: 'init', conversation_id: 'test-id' }
   const input = { event: 'step_update', step_update: { step_type: 'user_input', text_delta: 'private' } }
