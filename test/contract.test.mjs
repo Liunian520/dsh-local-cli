@@ -310,6 +310,30 @@ test('Agy 复用进程后按本轮独立计时，后台工具活动有效', asyn
   assert.equal((await round(pool, { resume: first.id })).text, first.text)
 })
 
+test('Windows Agy 仅为活动命令持续增加的写入量续时，静默命令仍超时', {
+  skip: process.platform !== 'win32', timeout: 35000,
+}, async () => {
+  // The host gets no command output until DONE, as with Agy run_command.
+  const child = (write, done = false) => pacedChild(
+    "import { spawn } from 'node:child_process'; import { once } from 'node:events';" +
+    "const event = state => console.log(JSON.stringify({event:'step_update',step_update:" +
+    "{step_type:'tool',step_index:1,tool_name:'run_command',state}})); event('ACTIVE');" +
+    "const ps = spawn(process.env.SystemRoot + '/System32/WindowsPowerShell/v1.0/powershell.exe'," +
+    "['-NoProfile','-NonInteractive','-Command'," +
+    JSON.stringify(write ? '1..19 | ForEach-Object { Start-Sleep -Seconds 1; Write-Output $_ }' :
+      'Start-Sleep -Seconds 25') + "], {windowsHide:true}); ps.stdout.resume();" +
+    (done ? "await delay(300); event('DONE');" : '') +
+    "const [code] = await once(ps,'close'); if (code) process.exit(1); event('DONE');",
+    { provider: 'cli-agy', timeoutMs: 14000 })
+  const timedOut = e => e.name === 'TimeoutError' && /无活动/.test(e.message)
+  const [rows] = await Promise.all([
+    Array.fromAsync(child(true)),
+    assert.rejects(Array.fromAsync(child(false)), timedOut),
+    assert.rejects(Array.fromAsync(child(true, true)), timedOut),
+  ])
+  assert.deepEqual(rows.map(row => JSON.parse(row).step_update.state), ['ACTIVE', 'DONE'])
+})
+
 test('活跃进程不会延长其他进程的静默时间或目录检查的总时限', async () => {
   const output = "for (let i = 0; i < 9; i++) { await delay(200); console.log('data') }"
   const [active] = await Promise.all([

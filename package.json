@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-cli",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "DSH 原生会话中的 Codex 与 Antigravity 本机 CLI 适配器",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Liunian520/dsh-local-cli.git" },
@@ -18,7 +18,7 @@
   },
   "files": [
     "index.mjs", "cordis.patch.yml", "README.md", "LICENSE", "CONTRIBUTING.md", "docs/guide.md", "docs/testing.md",
-    "lib/agy.mjs", "lib/codex.mjs", "lib/commands.mjs", "lib/models.mjs", "lib/runner.mjs", "lib/stream.mjs",
+    "lib/agy.mjs", "lib/agy-progress.mjs", "lib/codex.mjs", "lib/commands.mjs", "lib/models.mjs", "lib/runner.mjs", "lib/stream.mjs",
     "icon.svg", "locale/en.json", "locale/zh.json", "scripts/doctor.mjs",
     "test/bundle.test.mjs",
     "test/contract.test.mjs", "test/dsh.test.mjs", "test/fixture-cli.mjs", "test/native-smoke.mjs"
